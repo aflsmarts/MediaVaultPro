@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+tools/*.exe
+MediaLibrary_Report/
