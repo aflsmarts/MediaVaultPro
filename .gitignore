@@ -5,3 +5,5 @@ dist/
 *.spec
 tools/*.exe
 MediaLibrary_Report/
+tools/FFMPEG-LICENSE.txt
+.venv/

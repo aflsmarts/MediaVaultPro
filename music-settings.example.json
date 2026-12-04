@@ -1,0 +1,45 @@
+{
+  "settings": {
+    "bitrate": "192k",
+    "sample_rate": 44100,
+    "channels": 2,
+    "normalize": false,
+    "loudness_target": -14.0,
+    "true_peak": -1.0,
+    "rename_template": "{artist} - {title}",
+    "folder_template": "",
+    "ascii_filenames": false,
+    "max_name_len": 120,
+    "default_genre": "",
+    "extra_junk_patterns": [],
+    "v1_transliterate": true,
+    "cover_max_px": 500,
+    "shazam_delay": 1.5,
+    "shazam_concurrency": 2,
+    "min_shazam_overwrite": false,
+    "pendrive_per_folder": 99,
+    "pendrive_numbered": true,
+    "low_bitrate_kbps": 128
+  },
+  "profiles": {
+    "default": {},
+    "tamil": {
+      "default_genre": "Tamil Film",
+      "rename_template": "{artist} - {title}",
+      "folder_template": "{album} ({year})"
+    },
+    "nasheed": {
+      "default_genre": "Nasheed",
+      "rename_template": "{artist} - {title}",
+      "folder_template": "{artist}"
+    },
+    "car": {
+      "normalize": true,
+      "ascii_filenames": true,
+      "max_name_len": 64,
+      "rename_template": "{artist} - {title}",
+      "folder_template": "",
+      "cover_max_px": 300
+    }
+  }
+}

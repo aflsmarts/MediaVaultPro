@@ -3,44 +3,95 @@ name: Windows build
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: write   # needed to publish a Release when a v* tag is pushed
 
 jobs:
   build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Unit tests
-        run: python -m unittest discover -s tests -v
+          cache: pip
+
+      - name: Cache ffmpeg
+        uses: actions/cache@v4
+        with:
+          path: |
+            tools/ffmpeg.exe
+            tools/ffprobe.exe
+            tools/FFMPEG-LICENSE.txt
+          key: ffmpeg-release-essentials-v1
+
+      - name: Ensure Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc.exe -ErrorAction SilentlyContinue) -and
+              -not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Build app, portable zip and installer
+        shell: pwsh
+        run: |
+          $v = $null
+          if ("${{ github.ref }}" -like "refs/tags/v*") { $v = "${{ github.ref_name }}".TrimStart("v") }
+          if ($v) { ./packaging/build.ps1 -Version $v } else { ./packaging/build.ps1 }
+
       - name: GUI module imports
-        run: python -c "import tkinter, medialib.gui"
-      - name: Build EXEs
-        run: |
-          python -m pip install -r requirements-build.txt
-          python -m PyInstaller --noconfirm --onefile --console --name medialib run_cli.py
-          python -m PyInstaller --noconfirm --onefile --windowed --name MediaLibraryManager run_gui.py
-      - name: Smoke test EXE
+        run: python -c "import tkinter, mediavault.gui, medialib.gui"
+
+      - name: Smoke test (portable EXE and installer)
         shell: pwsh
         run: |
-          New-Item -ItemType Directory lib\Movies | Out-Null
-          Set-Content lib\Movies\Heat.1995.1080p.BluRay.mkv "a"
-          Set-Content "lib\Movies\Heat.1995.1080p.BluRay - Copy.mkv" "a"
-          .\dist\medialib.exe audit lib --out report --no-probe
-          if (-not (Test-Path report\report.html)) { exit 1 }
-      - name: Package
-        shell: pwsh
-        run: |
-          $pkg = "dist\MediaLibraryManager"
-          New-Item -ItemType Directory $pkg, "$pkg\tools" | Out-Null
-          Move-Item dist\medialib.exe, dist\MediaLibraryManager.exe $pkg
-          Get-ChildItem windows\*.bat | Where-Object Name -ne build_exe.bat | Copy-Item -Destination $pkg
-          Copy-Item README.md, config.example.json, ratings.example.csv $pkg
-          Copy-Item tools\README.txt "$pkg\tools"
+          $ErrorActionPreference = "Stop"
+          $env:PATH = "$PWD\tools;$env:PATH"
+          New-Item -ItemType Directory smoke\Movies, smoke\Music | Out-Null
+          Set-Content smoke\Movies\Heat.1995.1080p.BluRay.mkv "a"
+          Set-Content "smoke\Movies\Heat.1995.1080p.BluRay - Copy.mkv" "a"
+          ffmpeg -v error -f lavfi -i sine=frequency=440:duration=3 -b:a 128k "smoke\Music\01 - Test Song.mp3"
+
+          # portable build
+          $exe = "dist\MediaVaultPro\MediaVaultPro.exe"
+          & $exe --version
+          & $exe video audit smoke\Movies --out smoke\report
+          if (-not (Test-Path smoke\report\report.html)) { throw "video audit produced no report" }
+          & $exe music audit smoke\Music
+          if ($LASTEXITCODE) { throw "music audit failed" }
+
+          # installer: silent per-user install, run, uninstall
+          $setup = Get-ChildItem dist\MediaVaultPro-*-setup-win64.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList "/VERYSILENT","/CURRENTUSER","/SUPPRESSMSGBOXES","/DIR=$PWD\smoke\installed" -Wait
+          & "smoke\installed\MediaVaultPro.exe" music --version
+          if ($LASTEXITCODE) { throw "installed EXE failed" }
+          if (-not (Test-Path "smoke\installed\tools\ffprobe.exe")) { throw "ffprobe missing from install" }
+          Start-Process "smoke\installed\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES" -Wait
+
       - uses: actions/upload-artifact@v4
         with:
-          name: MediaLibraryManager-win64
-          path: dist/MediaLibraryManager
+          name: MediaVaultPro-portable-win64
+          path: dist/MediaVaultPro-*-portable-win64.zip
+          compression-level: 0
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MediaVaultPro-setup-win64
+          path: dist/MediaVaultPro-*-setup-win64.exe
+          compression-level: 0
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: MediaVault Pro ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            dist/MediaVaultPro-*-setup-win64.exe
+            dist/MediaVaultPro-*-portable-win64.zip

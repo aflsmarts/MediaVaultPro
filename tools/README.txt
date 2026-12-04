@@ -1,10 +1,14 @@
-Optional: put ffprobe.exe and ffmpeg.exe in this folder.
+ffmpeg.exe and ffprobe.exe live in this folder.
 
-With them, Media Library Manager reads resolution, bitrate and duration
-(needed for low-quality detection and better categorising) and can sample
-frames for the --deep animation check. Without them it still works from
-file names and sizes, and duplicate detection is unaffected.
+The installer and the portable zip already include them. When running from
+source, windows\setup.bat installs ffmpeg with winget, or you can copy
+bin\ffmpeg.exe and bin\ffprobe.exe from a Windows build
+(https://www.gyan.dev/ffmpeg/builds/, "release essentials") into this folder.
+ffmpeg on PATH also works.
 
-Download a Windows build (the "essentials" zip is enough) from
-https://www.gyan.dev/ffmpeg/builds/ or https://github.com/BtbN/FFmpeg-Builds/releases
-and copy bin\ffprobe.exe and bin\ffmpeg.exe here. ffmpeg on PATH also works.
+Video tools use them for resolution, bitrate and duration (low-quality
+detection) and for the --deep animation check. Music tools need them for
+audit decode checks, repair, remaster, Shazam on damaged files and recover.
+
+ffmpeg is a separate program licensed under the GPL; see FFMPEG-LICENSE.txt
+when it is bundled, and https://ffmpeg.org/legal.html for its source code.
