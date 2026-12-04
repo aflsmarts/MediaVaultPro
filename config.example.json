@@ -1,0 +1,23 @@
+{
+  "hash": {
+    "blocks": 8,
+    "block_size_mb": 4,
+    "verify": "sample"
+  },
+  "quality": {
+    "min_height": 720,
+    "min_bitrate_kbps": 1200,
+    "min_rating": 5.5
+  },
+  "animation": {
+    "keywords": ["anime", "animation", "cartoon", "pixar", "ghibli", "doraemon", "chhota bheem"]
+  },
+  "layout": {
+    "movies": "Movies",
+    "tv": "TV Shows",
+    "personal": "Personal Projects",
+    "cctv": "CCTV",
+    "review": "_Review",
+    "split_animation": true
+  }
+}
