@@ -1,75 +1,63 @@
-# MediaVault Pro: Media Library Manager
+# MediaVault Pro
 
-A Windows tool that audits, categorises and organises large video libraries.
+One Windows app for tidying up big media collections.
 
-- **Categorises** every video as Movies, TV Shows, Personal Projects, CCTV or Unsorted, and records why.
-- **Finds exact duplicates** with multi-block hashing: files are grouped by size, then fingerprinted from 8 evenly spaced 4 MB blocks (first and last included). An optional full-file BLAKE2b pass confirms every match.
-- **Separates live-action from animation** using names, folders, fansub tags and genre tags. An optional `--deep` check samples frames with ffmpeg and measures flat colour regions.
-- **Isolates low-quality and low-rated films**: below 720p, starved bitrate, CAM/TS/Screener sources, and ratings below 5.5 from `.nfo` files, a ratings CSV or the OMDb API.
-- **Safe by default**: audits and previews never move anything. Applying a plan only *moves* files (nothing is deleted), writes an undo log as it goes, and `undo` puts everything back.
-
-It runs as a desktop window, a set of double-click BAT launchers, or a command-line tool. It's pure Python (standard library only) and packages into two standalone EXEs.
-
-## Quick start (Windows)
-
-**Option A: EXE package.** Run `windows\build_exe.bat` (needs Python 3.9+), or download the `MediaLibraryManager-win64` artifact from the *Windows build* GitHub Action. Then:
-
-| File | What it does |
+| Tab | What it does |
 |---|---|
-| `MediaLibraryManager.exe` / `Start-GUI.bat` | Desktop window |
-| `Audit.bat` | Scan and report. Nothing is moved. Drag folders onto it. |
-| `Find-Duplicates.bat` | Duplicate report only |
-| `Organize-Preview.bat` | Build a move plan and report. Nothing is moved yet. |
-| `Organize-Apply.bat` | Carry out the saved plan |
-| `Undo.bat` | Move everything from the last apply back |
-| `medialib.exe` | Command line (see below) |
+| **Video library** | Audits and organises video libraries into Movies, TV Shows, Personal Projects and CCTV. Finds exact duplicates with multi-block hashing, separates live action from animation, and moves low-quality or low-rated films to a review folder. [Details](docs/VIDEO.md) |
+| **Music** | Audits, identifies (Shazam), tags (ID3v2.3 + ID3v1), renames, repairs, recovers (yt-dlp) and remasters MP3 collections to 192 kbps / 44.1 kHz. It also builds car-pendrive copies, with profiles for Tamil film music and nasheeds. [Details](docs/MUSIC.md) |
 
-Reports go to `%USERPROFILE%\MediaLibrary_Report\` (`report.html`, `inventory.csv`, `duplicates.csv`, `plan.csv`).
+Everything is **preview first**. Nothing moves or changes until you choose Apply, every change is logged, and Undo reverses it.
 
-**Option B: from source.** Install Python 3.9+, then run the BAT files in `windows\`, or `py -m medialib ...` from this folder.
+## Install
 
-**ffmpeg (recommended).** Put `ffprobe.exe` and `ffmpeg.exe` in `tools\` (or on PATH). Without them, the tool works from names and sizes only, so low-quality detection by resolution and bitrate and the `--deep` animation check are skipped. See `tools\README.txt`.
+Download from the [Releases page](../../releases/latest):
 
-## Command line
+- **`MediaVaultPro-<version>-setup-win64.exe`: installer.** It installs for your user without admin rights; choose "all users" in the first dialog to install for everyone. It adds Start menu shortcuts, an optional desktop icon, and an optional *Add to PATH* for the command line. Uninstall it from *Settings > Apps*.
+- **`MediaVaultPro-<version>-portable-win64.zip`: portable.** Unzip it anywhere, including a USB stick, and run `MediaVaultPro.exe`. Nothing is installed, and you delete the folder to remove it.
+
+Both include ffmpeg and ffprobe, so there's nothing else to install. Windows 10/11 64-bit is required.
+
+Windows SmartScreen may warn about an unsigned app the first time it runs. Click *More info > Run anyway*.
+
+## Use
+
+- **Window:** start *MediaVault Pro* from the Start menu, or run `MediaVaultPro.exe`. It has a *Video library* tab and a *Music* tab.
+- **Drag and drop:** the app folder has *Video Tools* and *Music Tools* folders. Drop a folder onto any `.bat` file in them.
+- **Command line:**
 
 ```bat
-medialib audit    D:\Videos E:\Movies                  :: report only
-medialib dupes    D:\Videos --verify full              :: duplicates only, full-hash confirmed
-medialib organize D:\Videos --dest D:\Library          :: preview plan + report
-medialib organize D:\Videos --dest D:\Library --apply  :: preview, confirm, move
-medialib apply    --plan MediaLibrary_Report\plan.json
-medialib undo     --log  MediaLibrary_Report\undo_log.jsonl
-medialib gui
+MediaVaultPro video audit    D:\Videos
+MediaVaultPro video organize D:\Videos --dest D:\Library          :: preview
+MediaVaultPro video organize D:\Videos --dest D:\Library --apply
+MediaVaultPro music audit    "D:\Music\Tamil"
+MediaVaultPro music tag      "D:\Music\Tamil" --profile tamil --apply
+MediaVaultPro music remaster "D:\Music\Tamil" --normalize --apply
+MediaVaultPro video --help   /   MediaVaultPro music --help
 ```
 
-Useful options: `--deep` (frame-based animation check), `--no-probe` (fast, names only), `--ratings my.csv` (columns `title,year,rating`), `--omdb-key KEY`, `--min-rating 6`, `--config my.json` (see `config.example.json`), `--exclude FOLDER`, `--workers 8`.
+## Build from source
 
-## Resulting layout
+Requires Python 3.10+.
 
-```
-Library\
-  Movies\Live-Action\The Great Escape (1963)\The.Great.Escape.1963.1080p.mkv (+ .srt/.nfo)
-  Movies\Animation\...
-  TV Shows\Live-Action\Breaking Point\Season 02\...
-  TV Shows\Animation\Sky Blade\...
-  Personal Projects\2023\DCIM\VID_20230714_181500.mp4
-  CCTV\2023-11-05\ch01_20231105143000.mp4
-  _Review\Duplicates\...     extra copies (the best copy stays in the library)
-  _Review\Low Quality\...    CAM/TS, <720p, low bitrate
-  _Review\Low Rated\...      rating below the threshold
-  _Review\Unsorted\...       no strong clue, please sort by hand
+```bat
+windows\setup.bat              :: venv + dependencies + ffmpeg
+windows\Start-MediaVaultPro.bat
+windows\build_exe.bat          :: dist\MediaVaultPro\, portable zip, installer (needs Inno Setup 6)
+py -m unittest discover -s tests
 ```
 
-When the animation check can't decide, files go into an `Uncertain` folder beside `Animation` and `Live-Action`, and they're listed in the report. Subtitles, `.nfo` files and posters with the same name move with their video.
+Every push and pull request runs the *Windows build* GitHub Action. It builds the app, the portable zip and the installer, smoke-tests them, and attaches them to the run. Pushing a `v*` tag (e.g. `v1.0.0`) also publishes them as a GitHub Release.
 
-## How the decisions are made
+## Project layout
 
-- **Duplicates.** Different sizes can't be identical, so only same-size files are hashed. The sample fingerprint covers the size and 8 blocks spread across the file, which catches real-world differences while reading about 32 MB per file. With `--verify full`, every group is confirmed byte for byte. The keeper is the copy that isn't named "Copy"/"(1)", is the oldest, and has the shortest path. Hashes are cached, so re-runs are fast.
-- **Categories.** Scores come from file and folder names: `S01E02`/`1x02`/`Season 1` for TV; release years and tags (`1080p`, `BluRay`, `x264`) plus feature length for movies; `VID_`, `IMG_`, `GX01`, `DJI_`, `DCIM`, "render" and "final" for personal footage; `ch01_2023...`, `.dav`, and NVR/DVR/Hikvision/Dahua folders for CCTV. Every row in `inventory.csv` lists its reasons.
-- **Animation.** Keyword and fansub signals are strong. `--deep` adds a visual score: cel animation has large flat colour regions and few distinct colours, while live action has sensor noise and gradients. Treat it as a strong hint rather than a verdict, and check the *Uncertain* list.
+```
+mediavault/      the app: window with both tabs and the single command line
+medialib/        video library engine
+musicremaster/   music engine
+windows/         launchers (video\, music\), setup and build scripts
+packaging/       PyInstaller entry, build.ps1, Inno Setup script
+tests/           unit tests for both engines
+```
 
-## Notes
-
-- Paths longer than 260 characters need Windows long-path support turned on.
-- Moves across drives are copy-then-delete, so they take time on big libraries. Moves on the same drive are instant.
-- Tests: `py -m unittest discover -s tests`
+ffmpeg is a separate program licensed under the GPL, and it is bundled unchanged in `tools\`. See https://ffmpeg.org/legal.html.

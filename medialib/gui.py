@@ -16,16 +16,27 @@ from .probe import find_tool
 
 def main() -> int:
     import tkinter as tk
-    from tkinter import filedialog, messagebox, ttk
 
     root = tk.Tk()
     root.title(f"Media Library Manager {__version__}")
     root.geometry("900x640")
-    msgs: queue.Queue = queue.Queue()
-    state = {"plan": None, "busy": False}
+    build_video_tab(root, root).pack(fill="both", expand=True)
+    root.mainloop()
+    return 0
 
-    frm = ttk.Frame(root, padding=10)
-    frm.pack(fill="both", expand=True)
+
+def build_video_tab(parent, root, busy_lock=None):
+    """Build the video-library panel inside `parent` and return its frame.
+    `busy_lock` (a threading.Lock) can be shared with other panels so only
+    one job runs at a time."""
+    import tkinter as tk
+    from tkinter import filedialog, messagebox, ttk
+
+    msgs: queue.Queue = queue.Queue()
+    state = {"plan": None}
+    lock = busy_lock or threading.Lock()
+
+    frm = ttk.Frame(parent, padding=10)
 
     # --- source folders
     ttk.Label(frm, text="Library folders to scan").grid(row=0, column=0, sticky="w")
@@ -118,9 +129,9 @@ def main() -> int:
                        min_rating=mr)
 
     def background(fn):
-        if state["busy"]:
+        if not lock.acquire(blocking=False):
+            messagebox.showinfo("Busy", "Another job is still running. Please wait for it to finish.")
             return
-        state["busy"] = True
 
         def runner():
             try:
@@ -129,7 +140,7 @@ def main() -> int:
                 write(f"ERROR: {e}")
                 write(traceback.format_exc())
             finally:
-                state["busy"] = False
+                lock.release()
                 write("— done —")
         threading.Thread(target=runner, daemon=True).start()
 
@@ -188,5 +199,4 @@ def main() -> int:
     write(f"ffmpeg:  {find_tool('ffmpeg') or 'not found (no deep animation check)'}")
     write("Add folders, then run an Audit. Nothing moves until you press Apply plan.")
     pump()
-    root.mainloop()
-    return 0
+    return frm
